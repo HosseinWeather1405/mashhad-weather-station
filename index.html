@@ -1,120 +1,118 @@
-
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ایستگاه هواشناسی مشهد</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
 body{margin:0;background:#102b49;color:white;font-family:Tahoma;text-align:center;padding:15px}
-main{max-width:850px;margin:auto}
+main{max-width:900px;margin:auto}
 .card{background:#ffffff18;border-radius:18px;padding:18px;margin:15px 0}
-.temp{font-size:65px;font-weight:bold}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.temp{font-size:60px;font-weight:bold}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 .item,.day{background:#ffffff15;border-radius:12px;padding:15px}
 .forecast{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-button{padding:13px 25px;border:0;border-radius:10px;background:#40c4e8;font-size:16px}
+button{padding:13px 25px;border:0;border-radius:10px;background:#40c4e8;font-size:16px;cursor:pointer}
 canvas{max-width:100%}
+iframe{width:100%;height:380px;border:0;border-radius:14px}
 </style>
 </head>
 <body>
 <main>
 <h1>🌦️ ایستگاه هواشناسی مشهد</h1>
-<p>سامانه پایش وضعیت جوی</p>
+<p>وضعیت آب‌وهوای مشهد</p>
 
 <section class="card">
-<h2>📍 مشهد</h2>
-<div id="icon">🌤️</div>
+<h2 id="condition">در حال دریافت اطلاعات...</h2>
 <div class="temp" id="temp">--°</div>
-<h3 id="status">در حال دریافت اطلاعات...</h3>
-</section>
-
-<section class="card">
-<h2>اطلاعات جوی</h2>
+<p id="updated">در حال بارگذاری</p>
 <div class="grid">
-<div class="item">💧 رطوبت<h2 id="humidity">--</h2></div>
-<div class="item">💨 سرعت باد<h2 id="wind">--</h2></div>
-<div class="item">🌡️ دمای محسوس<h2 id="feels">--</h2></div>
-<div class="item">🌧️ بارندگی<h2 id="rain">--</h2></div>
+<div class="item">💧 رطوبت<br><b id="humidity">--</b></div>
+<div class="item">💨 سرعت باد<br><b id="wind">--</b></div>
+<div class="item">🌡️ دمای احساسی<br><b id="feels">--</b></div>
+<div class="item">🌧️ بارش<br><b id="rain">--</b></div>
 </div>
 </section>
 
 <section class="card">
-<h2>📈 نمودار دمای امروز</h2>
-<canvas id="tempChart"></canvas>
+<h2>📈 نمودار دمای ۲۴ ساعت آینده</h2>
+<canvas id="chart"></canvas>
 </section>
 
 <section class="card">
-<h2>🗓️ پیش‌بینی ۷ روز آینده</h2>
-<div class="forecast" id="forecast">در حال دریافت...</div>
+<h2>📅 پیش‌بینی ۷ روز آینده</h2>
+<div id="forecast" class="forecast">در حال بارگذاری...</div>
 </section>
 
-<button onclick="loadWeather()">🔄 به‌روزرسانی</button>
-<p id="updated"></p>
-<p id="error"></p>
+<section class="card">
+<h2>🌧️ نقشه بارش و ابرها در اطراف مشهد</h2>
+<p>نمای ماهواره‌ای و راداری منطقه</p>
+<iframe
+src="https://embed.windy.com/embed2.html?lat=36.3&lon=59.6&detailLat=36.3&detailLon=59.6&width=650&height=450&zoom=6&level=surface&overlay=rain&product=ecmwf&menu=&message=true"
+title="نقشه هواشناسی مشهد">
+</iframe>
+</section>
+
+<button onclick="loadWeather()">🔄 به‌روزرسانی هوا</button>
+<p>طراحی شده برای ایستگاه هواشناسی مشهد</p>
 </main>
 
 <script>
-const weather={
-0:["☀️","صاف"],1:["🌤️","عمدتاً صاف"],
-2:["⛅","نیمه‌ابری"],3:["☁️","ابری"],
-45:["🌫️","مه"],48:["🌫️","مه"],
-51:["🌦️","نم‌نم باران"],53:["🌧️","باران"],
-55:["🌧️","باران"],61:["🌧️","باران"],
-63:["🌧️","باران"],65:["🌧️","باران شدید"],
-71:["🌨️","برف"],73:["❄️","برف"],
-75:["❄️","برف شدید"],80:["🌦️","رگبار"],
-81:["🌧️","رگبار"],82:["⛈️","رگبار شدید"],
-95:["⛈️","رعدوبرق"],96:["⛈️","تگرگ"],
-99:["⛈️","رعدوبرق شدید"]
+const weatherNames={
+0:"آسمان صاف ☀️",1:"عمدتاً صاف 🌤️",
+2:"نیمه‌ابری ⛅",3:"ابری ☁️",
+45:"مه 🌫️",48:"مه یخ‌زن",
+51:"نم‌نم باران 🌦️",53:"باران سبک 🌦️",
+55:"باران 🌧️",61:"باران سبک 🌧️",
+63:"باران متوسط 🌧️",65:"باران شدید 🌧️",
+71:"برف سبک ❄️",73:"برف متوسط ❄️",
+75:"برف شدید ❄️",80:"رگبار باران 🌧️",
+81:"رگبار باران",82:"رگبار شدید",
+95:"رعدوبرق ⛈️"
 };
 
 async function loadWeather(){
-const error=document.getElementById("error");
-error.textContent="";
 try{
 const url="https://api.open-meteo.com/v1/forecast?latitude=36.2972&longitude=59.6067&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=7&timezone=Asia%2FTehran";
 const response=await fetch(url);
-if(!response.ok)throw Error("Network error");
 const data=await response.json();
 const c=data.current;
-const info=weather[c.weather_code]||["🌥️","متغیر"];
 
-document.getElementById("icon").textContent=info[0];
-document.getElementById("status").textContent=info[1];
 document.getElementById("temp").textContent=Math.round(c.temperature_2m)+"°";
+document.getElementById("condition").textContent=weatherNames[c.weather_code]||"وضعیت هوا";
 document.getElementById("humidity").textContent=c.relative_humidity_2m+"٪";
-document.getElementById("wind").textContent=c.wind_speed_10m+" km/h";
-document.getElementById("feels").textContent=Math.round(c.apparent_temperature)+"°";
-document.getElementById("rain").textContent=c.precipitation+" mm";
+document.getElementById("wind").textContent=c.wind_speed_10m+" کیلومتر بر ساعت";
+document.getElementById("feels").textContent=c.apparent_temperature+"°";
+document.getElementById("rain").textContent=c.precipitation+" میلی‌متر";
+document.getElementById("updated").textContent="آخرین به‌روزرسانی: "+c.time.replace("T"," ");
 
-const days=["امروز","فردا","پس‌فردا","روز چهارم","روز پنجم","روز ششم","روز هفتم"];
-document.getElementById("forecast").innerHTML=data.daily.time.map((date,i)=>{
-const w=weather[data.daily.weather_code[i]]||["🌥️","متغیر"];
-return `<div class="day">
-<b>${days[i]}</b>
-<p style="font-size:30px">${w[0]}</p>
-<p>${w[1]}</p>
+document.getElementById("forecast").innerHTML=
+data.daily.time.map((day,i)=>`
+<div class="day">
+<b>${day}</b>
+<p>${weatherNames[data.daily.weather_code[i]]||"وضعیت هوا"}</p>
 <p>بیشینه: ${Math.round(data.daily.temperature_2m_max[i])}°</p>
 <p>کمینه: ${Math.round(data.daily.temperature_2m_min[i])}°</p>
 <p>احتمال بارش: ${data.daily.precipitation_probability_max[i]??"--"}٪</p>
-</div>`;
-}).join("");
+</div>`).join("");
 
-if(window.chart)window.chart.destroy();
-window.chart=new Chart(document.getElementById("tempChart"),{
+if(window.myChart)window.myChart.destroy();
+window.myChart=new Chart(document.getElementById("chart"),{
 type:"line",
 data:{
-labels:data.hourly.time.slice(0,24).map(t=>t.slice(11)),
-datasets:[{label:"دمای هوا",data:data.hourly.temperature_2m.slice(0,24),borderWidth:3,tension:.3}]
+labels:data.hourly.time.slice(0,24).map(t=>t.slice(11,16)),
+datasets:[{
+label:"دمای هوا",
+data:data.hourly.temperature_2m.slice(0,24),
+borderWidth:2,
+tension:0.3
+}]
 },
 options:{responsive:true}
 });
-
-document.getElementById("updated").textContent="آخرین به‌روزرسانی: "+c.time.replace("T"," ");
-}catch(e){
-error.textContent="دریافت اطلاعات ناموفق بود؛ اتصال اینترنت را بررسی کن.";
+}catch(error){
+document.getElementById("condition").textContent="خطا در دریافت اطلاعات؛ دوباره تلاش کن.";
 }
 }
 loadWeather();
