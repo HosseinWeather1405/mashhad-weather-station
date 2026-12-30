@@ -1,24 +1,124 @@
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script>
-async function loadTempChart(){
- const response = await fetch(
- "https://api.open-meteo.com/v1/forecast?latitude=36.2972&longitude=59.6067&hourly=temperature_2m&forecast_days=1&timezone=Asia%2FTehran"
- );
- const data = await response.json();
 
- new Chart(document.getElementById("tempChart"),{
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ایستگاه هواشناسی مشهد</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body{margin:0;background:#102b49;color:white;font-family:Tahoma;text-align:center;padding:20px}
+main{max-width:750px;margin:auto}
+.card{background:#ffffff18;border:1px solid #ffffff30;border-radius:18px;padding:20px;margin:18px 0}
+.temp{font-size:65px;font-weight:bold}
+.info{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.item{background:#ffffff15;padding:20px;border-radius:12px}
+button{padding:13px 25px;border:0;border-radius:10px;background:#40c4e8;font-size:16px}
+canvas{max-width:100%}
+</style>
+</head>
+<body>
+<main>
+<h1>🌦️ ایستگاه هواشناسی مشهد</h1>
+<p>سامانه پایش وضعیت جوی مشهد</p>
+
+<section class="card">
+<h2>📍 مشهد</h2>
+<div id="icon">🌤️</div>
+<div class="temp" id="temp">--°</div>
+<h3 id="status">در حال دریافت اطلاعات...</h3>
+</section>
+
+<section class="card">
+<h2>اطلاعات جوی</h2>
+<div class="info">
+<div class="item">💧 رطوبت<br><h2 id="humidity">--</h2></div>
+<div class="item">💨 سرعت باد<br><h2 id="wind">--</h2></div>
+<div class="item">🌡️ دمای محسوس<br><h2 id="feels">--</h2></div>
+<div class="item">🌧️ بارندگی<br><h2 id="rain">--</h2></div>
+</div>
+</section>
+
+<section class="card">
+<h2>📈 نمودار دمای مشهد</h2>
+<canvas id="tempChart"></canvas>
+</section>
+
+<button onclick="loadWeather()">به‌روزرسانی اطلاعات</button>
+<p id="updated"></p>
+<p id="error"></p>
+</main>
+
+<script>
+const descriptions={
+0:["☀️","صاف"],1:["🌤️","عمدتاً صاف"],
+2:["⛅","نیمه‌ابری"],3:["☁️","ابری"],
+45:["🌫️","مه"],48:["🌫️","مه"],
+51:["🌦️","نم‌نم باران"],53:["🌧️","باران"],
+55:["🌧️","باران"],61:["🌧️","باران"],
+63:["🌧️","باران"],65:["🌧️","باران شدید"],
+71:["🌨️","برف"],73:["❄️","برف"],
+75:["❄️","برف شدید"],80:["🌦️","رگبار"],
+81:["🌧️","رگبار"],82:["⛈️","رگبار شدید"],
+95:["⛈️","رعدوبرق"]
+};
+
+let chart;
+
+async function loadWeather(){
+ document.getElementById("error").textContent="";
+ try{
+ const url="https://api.open-meteo.com/v1/forecast?latitude=36.2972&longitude=59.6067&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m&forecast_days=1&timezone=Asia%2FTehran";
+
+ const response=await fetch(url);
+ if(!response.ok) throw new Error("خطای دریافت اطلاعات");
+
+ const data=await response.json();
+ const c=data.current;
+ const info=descriptions[c.weather_code]||["🌥️","متغیر"];
+
+ document.getElementById("icon").textContent=info[0];
+ document.getElementById("status").textContent=info[1];
+ document.getElementById("temp").textContent=Math.round(c.temperature_2m)+"°";
+ document.getElementById("humidity").textContent=c.relative_humidity_2m+"٪";
+ document.getElementById("wind").textContent=c.wind_speed_10m+" km/h";
+ document.getElementById("feels").textContent=c.apparent_temperature+"°";
+ document.getElementById("rain").textContent=c.precipitation+" mm";
+ document.getElementById("updated").textContent="آخرین به‌روزرسانی: "+c.time.replace("T"," ");
+
+ const times=data.hourly.time.map(t=>t.slice(11));
+ const temps=data.hourly.temperature_2m;
+
+ if(chart) chart.destroy();
+
+ chart=new Chart(document.getElementById("tempChart"),{
  type:"line",
  data:{
- labels:data.hourly.time.map(t=>t.split("T")[1]),
+ labels:times,
  datasets:[{
- label:"دمای مشهد",
- data:data.hourly.temperature_2m,
+ label:"دمای هوا (°C)",
+ data:temps,
  borderWidth:3,
- tension:0.3
+ tension:0.3,
+ fill:false
  }]
  },
- options:{responsive:true}
+ options:{
+ responsive:true,
+ plugins:{legend:{labels:{color:"white"}}},
+ scales:{
+ x:{ticks:{color:"white"}},
+ y:{ticks:{color:"white"}}
+ }
+ }
  });
+
+ }catch(e){
+ document.getElementById("error").textContent="دریافت اطلاعات ناموفق بود. اتصال اینترنت را بررسی کن.";
+ }
 }
-loadTempChart();
+
+loadWeather();
 </script>
+</body>
+</html>
