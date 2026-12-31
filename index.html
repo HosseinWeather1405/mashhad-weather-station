@@ -3,132 +3,193 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ایستگاه هواشناسی ایران</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ایستگاه هواشناسی مشهد</title>
 <style>
-body{margin:0;background:#101827;color:white;font-family:tahoma}
-header{background:#087eae;text-align:center;padding:16px}
-main{padding:12px}
-#map{height:65vh;min-height:380px;border-radius:12px}
-.panel{background:#1c2b40;padding:14px;border-radius:12px;margin:12px 0}
-button,input{padding:11px;border:0;border-radius:7px;margin:4px}
-button{background:#079dcc;color:white}
-input{max-width:190px}
-#forecast p{border-bottom:1px solid #43536a;padding:8px}
+*{box-sizing:border-box}
+body{
+margin:0;
+font-family:Tahoma,Arial;
+background:#edf3f9;
+color:#183047;
+}
+header{
+background:linear-gradient(135deg,#073b68,#1686bd);
+color:white;
+padding:28px 15px;
+text-align:center;
+}
+header h1{margin:0 0 12px;font-size:25px}
+header p{margin:0;color:#d9efff}
+main{max-width:850px;margin:22px auto;padding:12px}
+.card{
+background:white;
+border-radius:16px;
+padding:20px;
+margin-bottom:17px;
+box-shadow:0 3px 15px #163b5b12;
+}
+h2{font-size:19px;margin-top:0;color:#12618e}
+.temperature{
+font-size:55px;
+font-weight:bold;
+color:#087eb7;
+text-align:center;
+margin:15px;
+}
+.center{text-align:center}
+.grid{
+display:grid;
+grid-template-columns:repeat(2,1fr);
+gap:12px;
+}
+.item{
+background:#f0f7fc;
+padding:17px 8px;
+border-radius:12px;
+text-align:center;
+}
+.item strong{display:block;margin-top:10px;color:#087eb7}
+.days{
+display:grid;
+grid-template-columns:repeat(2,1fr);
+gap:10px;
+}
+.day{
+background:#f0f7fc;
+padding:15px 8px;
+border-radius:12px;
+text-align:center;
+}
+canvas{width:100%;height:230px}
+footer{text-align:center;padding:20px;color:#648096}
 </style>
 </head>
 <body>
+
 <header>
-<h2>🌦️ ایستگاه هواشناسی ایران</h2>
-<p>نقشه زنده و پیش‌بینی هفت‌روزه</p>
+<h1>🌤️ ایستگاه هواشناسی مشهد</h1>
+<p>سامانه نمایش و بررسی وضعیت آب‌وهوا</p>
 </header>
+
 <main>
-<div class="panel">
-<label>کلید API هواشناسی:</label><br>
-<input id="apiKey" type="password" placeholder="کلید API خودت">
-<button onclick="setKey()">ثبت کلید</button>
-<p id="keyStatus">برای فعال شدن لایه‌های رنگی، کلید API لازم است.</p>
-</div>
 
-<div class="panel">
-<h3>🗺️ نقشه هواشناسی ایران</h3>
-<button onclick="layer('clouds_new')">☁️ ابرها</button>
-<button onclick="layer('precipitation_new')">🌧️ بارش</button>
-<button onclick="layer('temp_new')">🌡️ دما</button>
-<button onclick="layer('pressure_new')">🔵 فشار</button>
-<button onclick="layer('wind_new')">💨 باد</button>
-<button onclick="layer('none')">نقشه پایه</button>
-<div id="map"></div>
-</div>
+<section class="card center">
+<h2>وضعیت فعلی مشهد</h2>
+<div>🌤️</div>
+<div class="temperature" id="temp">--°</div>
+<div id="condition">در حال دریافت اطلاعات...</div>
+<p id="updated">مشهد، خراسان رضوی</p>
+</section>
 
-<div class="panel">
-<h3>پیش‌بینی ۷ روز آینده</h3>
-<select id="city" onchange="loadWeather()">
-<option value="36.30,59.60">مشهد</option>
-<option value="35.69,51.39">تهران</option>
-<option value="38.08,46.29">تبریز</option>
-<option value="32.65,51.67">اصفهان</option>
-<option value="29.59,52.58">شیراز</option>
-<option value="31.32,48.67">اهواز</option>
-<option value="37.28,49.58">رشت</option>
-<option value="30.28,57.08">کرمان</option>
-</select>
-<div id="weather">در حال دریافت اطلاعات...</div>
+<section class="card">
+<h2>🌡️ اطلاعات هواشناسی</h2>
+<div class="grid">
+<div class="item">💧 رطوبت<strong id="humidity">--</strong></div>
+<div class="item">💨 سرعت باد<strong id="wind">--</strong></div>
+<div class="item">🌧️ احتمال بارش<strong id="rain">--</strong></div>
+<div class="item">🌡️ دمای احساس‌شده<strong id="feels">--</strong></div>
 </div>
+</section>
 
-<div class="panel">
-<h3>📈 نمودار دمای هفت روز</h3>
-<canvas id="chart"></canvas>
+<section class="card">
+<h2>📅 پیش‌بینی ۷ روز آینده</h2>
+<div class="days" id="forecast">در حال دریافت پیش‌بینی...</div>
+</section>
+
+<section class="card">
+<h2>📊 نمودار تغییرات دما</h2>
+<canvas id="chart" width="800" height="230"></canvas>
+</section>
+
+<section class="card">
+<h2>🌅 اطلاعات خورشید</h2>
+<div class="grid">
+<div class="item">🌄 طلوع خورشید<strong id="sunrise">--</strong></div>
+<div class="item">🌇 غروب خورشید<strong id="sunset">--</strong></div>
 </div>
+</section>
+
 </main>
 
+<footer>
+ایستگاه هواشناسی مشهد | نسخه ۲
+</footer>
+
 <script>
-const map=L.map('map').setView([32.5,53],5);
-const base=L.tileLayer(
-'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-{attribution:'© OpenStreetMap'}
-).addTo(map);
+const url="https://api.open-meteo.com/v1/forecast?latitude=36.2972&longitude=59.6067&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=Asia%2FTehran&forecast_days=7";
 
-let weatherLayer=null;
-let apiKey='';
-
-function setKey(){
-apiKey=document.getElementById('apiKey').value.trim();
-document.getElementById('keyStatus').textContent=
-apiKey?'کلید وارد شد. حالا یک لایه را انتخاب کن.':'کلید وارد نشده است.';
+function weather(code){
+if(code===0)return "آسمان صاف ☀️";
+if([1,2,3].includes(code))return "نیمه‌ابری تا ابری ☁️";
+if([45,48].includes(code))return "مه‌آلود 🌫️";
+if([51,53,55,61,63,65,80,81,82].includes(code))return "بارانی 🌧️";
+if([71,73,75,77,85,86].includes(code))return "برفی ❄️";
+if([95,96,99].includes(code))return "رعدوبرق ⛈️";
+return "متغیر";
 }
 
-function layer(name){
-if(weatherLayer)map.removeLayer(weatherLayer);
-if(name==='none')return;
-if(!apiKey){
-alert('ابتدا کلید API را وارد کن.');
-return;
-}
-weatherLayer=L.tileLayer(
-`https://tile.openweathermap.org/map/${name}/{z}/{x}/{y}.png?appid=${encodeURIComponent(apiKey)}`,
-{opacity:.75,attribution:'© OpenWeatherMap'}
-).addTo(map);
-weatherLayer.on('tileerror',()=>{
-document.getElementById('keyStatus').textContent=
-'دریافت لایه ناموفق بود؛ کلید یا دسترسی API را بررسی کن.';
+function drawChart(values){
+const c=document.getElementById("chart");
+const ctx=c.getContext("2d");
+ctx.clearRect(0,0,c.width,c.height);
+let min=Math.min(...values)-2;
+let max=Math.max(...values)+2;
+ctx.strokeStyle="#1686bd";
+ctx.lineWidth=5;
+ctx.beginPath();
+values.forEach((v,i)=>{
+let x=50+i*(700/(values.length-1));
+let y=185-(v-min)/(max-min)*145;
+if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+ctx.fillStyle="#087eb7";
+ctx.fillText(v+"°",x-12,y-15);
+});
+ctx.stroke();
+values.forEach((v,i)=>{
+let x=50+i*(700/(values.length-1));
+let y=185-(v-min)/(max-min)*145;
+ctx.beginPath();
+ctx.arc(x,y,7,0,Math.PI*2);
+ctx.fill();
 });
 }
 
-let chart=null;
-async function loadWeather(){
-const [lat,lon]=document.getElementById('city').value.split(',');
-const box=document.getElementById('weather');
-box.textContent='در حال دریافت...';
+async function load(){
 try{
-const url=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,surface_pressure,cloud_cover&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=7&timezone=Asia%2FTehran`;
-const res=await fetch(url);
-if(!res.ok)throw Error();
-const d=await res.json();
-const c=d.current;
-box.innerHTML=`دمای فعلی: ${c.temperature_2m} درجه<br>
-رطوبت: ${c.relative_humidity_2m}٪<br>
-باد: ${c.wind_speed_10m} کیلومتر بر ساعت<br>
-فشار: ${c.surface_pressure} هکتوپاسکال<br>
-پوشش ابر: ${c.cloud_cover}٪<hr>`+
-d.daily.time.map((day,i)=>`<p>${day}<br>
-بیشینه: ${d.daily.temperature_2m_max[i]}° |
-کمینه: ${d.daily.temperature_2m_min[i]}° |
-احتمال بارش: ${d.daily.precipitation_probability_max[i]}٪</p>`).join('');
-if(chart)chart.destroy();
-chart=new Chart(document.getElementById('chart'),{
-type:'line',
-data:{labels:d.daily.time,datasets:[
-{label:'بیشینه دما',data:d.daily.temperature_2m_max},
-{label:'کمینه دما',data:d.daily.temperature_2m_min}
-]}
-});
-}catch(e){box.textContent='خطا در دریافت اطلاعات. اینترنت را بررسی کن.';}
+const response=await fetch(url);
+if(!response.ok)throw new Error("خطا");
+const data=await response.json();
+const c=data.current;
+document.getElementById("temp").textContent=Math.round(c.temperature_2m)+"°";
+document.getElementById("condition").textContent=weather(c.weather_code);
+document.getElementById("humidity").textContent=c.relative_humidity_2m+"٪";
+document.getElementById("wind").textContent=c.wind_speed_10m+" کیلومتر بر ساعت";
+document.getElementById("rain").textContent=c.precipitation+" میلی‌متر";
+document.getElementById("feels").textContent=c.apparent_temperature+"°";
+document.getElementById("updated").textContent="آخرین دریافت: "+new Date().toLocaleTimeString("fa-IR");
+let f=data.daily;
+let html="";
+for(let i=0;i<7;i++){
+let date=new Date(f.time[i]+"T12:00:00");
+html+=`<div class="day">
+<strong>${date.toLocaleDateString("fa-IR",{weekday:"long"})}</strong>
+<p>${weather(f.weather_code[i])}</p>
+<strong>${Math.round(f.temperature_2m_max[i])}° / ${Math.round(f.temperature_2m_min[i])}°</strong>
+<p>بارش: ${f.precipitation_probability_max[i]}٪</p>
+</div>`;
 }
-loadWeather();
+document.getElementById("forecast").innerHTML=html;
+document.getElementById("sunrise").textContent=new Date(f.sunrise[0]).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"});
+document.getElementById("sunset").textContent=new Date(f.sunset[0]).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"});
+drawChart(f.temperature_2m_max);
+}catch(e){
+document.getElementById("condition").textContent="خطا در دریافت اطلاعات؛ اتصال اینترنت را بررسی کنید.";
+document.getElementById("forecast").textContent="اطلاعات پیش‌بینی دریافت نشد.";
+}
+}
+load();
+setInterval(load,600000);
 </script>
 </body>
 </html>
