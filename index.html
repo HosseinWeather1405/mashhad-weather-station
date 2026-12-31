@@ -3,156 +3,132 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ایستگاه هواشناسی ایران</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
-body{margin:0;background:#081827;color:white;font-family:Tahoma}
-header{text-align:center;background:#123653;padding:20px}
-main{max-width:1100px;margin:auto;padding:15px}
-section{background:#122c43;padding:15px;border-radius:12px;margin:15px 0}
-#map{height:480px;border-radius:10px}
-button,select{padding:12px;margin:5px;border:0;border-radius:8px;background:#087dbb;color:white}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
-.day{background:#1b405e;padding:12px;border-radius:9px;text-align:center;line-height:2}
-.info{color:#c6dfef;line-height:2}
-canvas{width:100%;max-height:300px}
+body{margin:0;background:#101827;color:white;font-family:tahoma}
+header{background:#087eae;text-align:center;padding:16px}
+main{padding:12px}
+#map{height:65vh;min-height:380px;border-radius:12px}
+.panel{background:#1c2b40;padding:14px;border-radius:12px;margin:12px 0}
+button,input{padding:11px;border:0;border-radius:7px;margin:4px}
+button{background:#079dcc;color:white}
+input{max-width:190px}
+#forecast p{border-bottom:1px solid #43536a;padding:8px}
 </style>
 </head>
 <body>
 <header>
-<h1>🌦️ ایستگاه هواشناسی ایران</h1>
-<p>مرکز بررسی وضعیت جوی ایران</p>
+<h2>🌦️ ایستگاه هواشناسی ایران</h2>
+<p>نقشه زنده و پیش‌بینی هفت‌روزه</p>
 </header>
 <main>
-<section>
-<h2>🗺️ نقشه ایران</h2>
-<div id="map"></div>
-<p class="info">برای انتخاب شهر روی نشانگر آن کلیک کن.</p>
-</section>
+<div class="panel">
+<label>کلید API هواشناسی:</label><br>
+<input id="apiKey" type="password" placeholder="کلید API خودت">
+<button onclick="setKey()">ثبت کلید</button>
+<p id="keyStatus">برای فعال شدن لایه‌های رنگی، کلید API لازم است.</p>
+</div>
 
-<section>
-<h2>📍 انتخاب شهر</h2>
-<select id="city" onchange="weather()">
+<div class="panel">
+<h3>🗺️ نقشه هواشناسی ایران</h3>
+<button onclick="layer('clouds_new')">☁️ ابرها</button>
+<button onclick="layer('precipitation_new')">🌧️ بارش</button>
+<button onclick="layer('temp_new')">🌡️ دما</button>
+<button onclick="layer('pressure_new')">🔵 فشار</button>
+<button onclick="layer('wind_new')">💨 باد</button>
+<button onclick="layer('none')">نقشه پایه</button>
+<div id="map"></div>
+</div>
+
+<div class="panel">
+<h3>پیش‌بینی ۷ روز آینده</h3>
+<select id="city" onchange="loadWeather()">
 <option value="36.30,59.60">مشهد</option>
 <option value="35.69,51.39">تهران</option>
+<option value="38.08,46.29">تبریز</option>
 <option value="32.65,51.67">اصفهان</option>
 <option value="29.59,52.58">شیراز</option>
-<option value="38.08,46.29">تبریز</option>
-<option value="37.28,49.58">رشت</option>
 <option value="31.32,48.67">اهواز</option>
-<option value="36.57,53.06">ساری</option>
+<option value="37.28,49.58">رشت</option>
 <option value="30.28,57.08">کرمان</option>
-<option value="27.19,56.28">بندرعباس</option>
-<option value="31.90,54.36">یزد</option>
-<option value="32.87,59.22">بیرجند</option>
-<option value="29.50,60.86">زاهدان</option>
-<option value="36.28,59.57">گلبهار</option>
 </select>
-<div id="status" class="info">در حال دریافت اطلاعات...</div>
-<div id="current" class="grid"></div>
-</section>
+<div id="weather">در حال دریافت اطلاعات...</div>
+</div>
 
-<section>
-<h2>📅 پیش‌بینی ۷ روز آینده</h2>
-<div id="forecast" class="grid"></div>
-</section>
-
-<section>
-<h2>📈 نمودار دما</h2>
+<div class="panel">
+<h3>📈 نمودار دمای هفت روز</h3>
 <canvas id="chart"></canvas>
-</section>
+</div>
 </main>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-const map=L.map('map').setView([32,53],5);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
- attribution:'© OpenStreetMap',
- maxZoom:18
-}).addTo(map);
+const map=L.map('map').setView([32.5,53],5);
+const base=L.tileLayer(
+'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+{attribution:'© OpenStreetMap'}
+).addTo(map);
 
-const cities=[
-['مشهد',36.30,59.60],['تهران',35.69,51.39],
-['اصفهان',32.65,51.67],['شیراز',29.59,52.58],
-['تبریز',38.08,46.29],['رشت',37.28,49.58],
-['اهواز',31.32,48.67],['ساری',36.57,53.06],
-['کرمان',30.28,57.08],['بندرعباس',27.19,56.28],
-['یزد',31.90,54.36],['بیرجند',32.87,59.22],
-['زاهدان',29.50,60.86],['گلبهار',36.28,59.57]
-];
+let weatherLayer=null;
+let apiKey='';
 
-let markers=[];
-cities.forEach(c=>{
- const m=L.marker([c[1],c[2]]).addTo(map).bindPopup(c[0]);
- m.on('click',()=>{
-  const select=document.getElementById('city');
-  for(let i=0;i<select.options.length;i++){
-   if(select.options[i].text===c[0]){
-    select.selectedIndex=i;
-    weather();
-    break;
-   }
-  }
- });
- markers.push(m);
+function setKey(){
+apiKey=document.getElementById('apiKey').value.trim();
+document.getElementById('keyStatus').textContent=
+apiKey?'کلید وارد شد. حالا یک لایه را انتخاب کن.':'کلید وارد نشده است.';
+}
+
+function layer(name){
+if(weatherLayer)map.removeLayer(weatherLayer);
+if(name==='none')return;
+if(!apiKey){
+alert('ابتدا کلید API را وارد کن.');
+return;
+}
+weatherLayer=L.tileLayer(
+`https://tile.openweathermap.org/map/${name}/{z}/{x}/{y}.png?appid=${encodeURIComponent(apiKey)}`,
+{opacity:.75,attribution:'© OpenWeatherMap'}
+).addTo(map);
+weatherLayer.on('tileerror',()=>{
+document.getElementById('keyStatus').textContent=
+'دریافت لایه ناموفق بود؛ کلید یا دسترسی API را بررسی کن.';
 });
+}
 
 let chart=null;
-
-async function weather(){
- const coords=document.getElementById('city').value.split(',');
- const lat=coords[0],lon=coords[1];
- const name=document.getElementById('city').selectedOptions[0].text;
- document.getElementById('status').textContent='در حال دریافت اطلاعات '+name;
- try{
- const url='https://api.open-meteo.com/v1/forecast?latitude='+lat+
- '&longitude='+lon+
- '&current=temperature_2m,relative_humidity_2m,precipitation,cloud_cover,wind_speed_10m,pressure_msl'+
- '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max'+
- '&forecast_days=7&timezone=Asia%2FTehran';
-
- const response=await fetch(url);
- if(!response.ok)throw Error('API');
- const d=await response.json();
- const c=d.current;
- document.getElementById('status').textContent='وضعیت فعلی '+name;
- document.getElementById('current').innerHTML=
- '<div class="day">🌡️ دما<br>'+c.temperature_2m+'°</div>'+
- '<div class="day">💧 رطوبت<br>'+c.relative_humidity_2m+'%</div>'+
- '<div class="day">☁️ ابر<br>'+c.cloud_cover+'%</div>'+
- '<div class="day">💨 باد<br>'+c.wind_speed_10m+' km/h</div>'+
- '<div class="day">🌧️ بارش<br>'+c.precipitation+' mm</div>'+
- '<div class="day">〰️ فشار<br>'+c.pressure_msl+' hPa</div>';
-
- let html='';
- for(let i=0;i<7;i++){
- html+='<div class="day"><b>'+d.daily.time[i]+'</b><br>'+
- '🌡️ '+d.daily.temperature_2m_max[i]+'° / '+
- d.daily.temperature_2m_min[i]+'°<br>'+
- '🌧️ '+d.daily.precipitation_sum[i]+' mm<br>'+
- '☔ '+d.daily.precipitation_probability_max[i]+'%</div>';
- }
- document.getElementById('forecast').innerHTML=html;
-
- if(chart)chart.destroy();
- chart=new Chart(document.getElementById('chart'),{
- type:'line',
- data:{
- labels:d.daily.time,
- datasets:[
- {label:'بیشینه دما',data:d.daily.temperature_2m_max,borderColor:'#ff9b45',tension:.3},
- {label:'کمینه دما',data:d.daily.temperature_2m_min,borderColor:'#42baff',tension:.3}
- ]},
- options:{responsive:true,plugins:{legend:{labels:{color:'white'}}},
- scales:{x:{ticks:{color:'white'}},y:{ticks:{color:'white'}}}}
- });
- }catch(e){
- document.getElementById('status').textContent='خطا در دریافت اطلاعات؛ اینترنت را بررسی کن.';
- }
+async function loadWeather(){
+const [lat,lon]=document.getElementById('city').value.split(',');
+const box=document.getElementById('weather');
+box.textContent='در حال دریافت...';
+try{
+const url=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,surface_pressure,cloud_cover&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=7&timezone=Asia%2FTehran`;
+const res=await fetch(url);
+if(!res.ok)throw Error();
+const d=await res.json();
+const c=d.current;
+box.innerHTML=`دمای فعلی: ${c.temperature_2m} درجه<br>
+رطوبت: ${c.relative_humidity_2m}٪<br>
+باد: ${c.wind_speed_10m} کیلومتر بر ساعت<br>
+فشار: ${c.surface_pressure} هکتوپاسکال<br>
+پوشش ابر: ${c.cloud_cover}٪<hr>`+
+d.daily.time.map((day,i)=>`<p>${day}<br>
+بیشینه: ${d.daily.temperature_2m_max[i]}° |
+کمینه: ${d.daily.temperature_2m_min[i]}° |
+احتمال بارش: ${d.daily.precipitation_probability_max[i]}٪</p>`).join('');
+if(chart)chart.destroy();
+chart=new Chart(document.getElementById('chart'),{
+type:'line',
+data:{labels:d.daily.time,datasets:[
+{label:'بیشینه دما',data:d.daily.temperature_2m_max},
+{label:'کمینه دما',data:d.daily.temperature_2m_min}
+]}
+});
+}catch(e){box.textContent='خطا در دریافت اطلاعات. اینترنت را بررسی کن.';}
 }
-weather();
+loadWeather();
 </script>
 </body>
 </html>
