@@ -5,119 +5,184 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ایستگاه هواشناسی مشهد</title>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<link rel="stylesheet"
+href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
 <style>
-body{margin:0;background:#102b49;color:white;font-family:Tahoma;text-align:center;padding:15px}
-main{max-width:900px;margin:auto}
-.card{background:#ffffff18;border-radius:18px;padding:18px;margin:15px 0}
-.temp{font-size:60px;font-weight:bold}
-.grid,.forecast{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
-.item,.day{background:#ffffff15;border-radius:12px;padding:15px}
-button{padding:12px 18px;border:0;border-radius:10px;background:#40c4e8;font-size:15px;margin:5px;cursor:pointer}
-iframe{width:100%;height:420px;border:0;border-radius:14px}
-canvas{max-width:100%}
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:#101827;
+ color:white;
+ font-family:Tahoma,Arial;
+}
+header{
+ background:#172b46;
+ padding:18px;
+ text-align:center;
+}
+h2{margin:0 0 8px}
+#info{
+ padding:12px;
+ text-align:center;
+ background:#203750;
+ line-height:2;
+}
+#map{
+ width:100%;
+ height:65vh;
+ min-height:380px;
+}
+.controls{
+ padding:12px;
+ display:flex;
+ justify-content:center;
+ gap:10px;
+ flex-wrap:wrap;
+}
+button{
+ padding:12px 18px;
+ border:0;
+ border-radius:9px;
+ background:#1685d5;
+ color:white;
+ font-size:15px;
+ cursor:pointer;
+}
+#status{
+ text-align:center;
+ padding:12px;
+ color:#ffd166;
+}
+footer{
+ text-align:center;
+ padding:15px;
+ color:#b8c9dc;
+}
 </style>
 </head>
+
 <body>
-<main>
-<h1>🌦️ ایستگاه هواشناسی مشهد</h1>
-<p>سامانهٔ پایش آب‌وهوای مشهد</p>
 
-<section class="card">
-<h2 id="condition">در حال دریافت اطلاعات...</h2>
-<div class="temp" id="temp">--°</div>
-<p id="updated">---</p>
-<div class="grid">
-<div class="item">💧 رطوبت<br><b id="humidity">--</b></div>
-<div class="item">💨 سرعت باد<br><b id="wind">--</b></div>
-<div class="item">🌡️ دمای احساسی<br><b id="feels">--</b></div>
-<div class="item">🌧️ بارش<br><b id="rain">--</b></div>
+<header>
+<h2>🌦️ ایستگاه هواشناسی مشهد</h2>
+نقشه زنده وضعیت جوی
+</header>
+
+<div id="info">
+در حال دریافت اطلاعات هواشناسی...
 </div>
-</section>
 
-<section class="card">
-<h2>📈 نمودار دمای ۲۴ ساعت آینده</h2>
-<canvas id="chart"></canvas>
-</section>
+<div class="controls">
+<button onclick="showRadar()">🌧️ رادار بارش</button>
+<button onclick="showClouds()">☁️ نقشه ابرها</button>
+<button onclick="showBase()">🗺️ نقشه عادی</button>
+<button onclick="getWeather()">🔄 بروزرسانی</button>
+</div>
 
-<section class="card">
-<h2>📅 پیش‌بینی ۷ روز آینده</h2>
-<div id="forecast" class="forecast">در حال بارگذاری...</div>
-</section>
+<div id="map"></div>
 
-<section class="card">
-<h2>🛰️ نقشه هواشناسی مشهد</h2>
-<button onclick="showMap('rain')">🌧️ بارش</button>
-<button onclick="showMap('clouds')">☁️ ابرها</button>
-<button onclick="showMap('wind')">💨 باد</button>
-<p id="mapTitle">نقشه بارش</p>
-<iframe id="weatherMap"
-src="https://embed.windy.com/embed2.html?lat=36.3&lon=59.6&detailLat=36.3&detailLon=59.6&zoom=6&level=surface&overlay=rain&product=ecmwf&menu=&message=true">
-</iframe>
-<p>توجه: حرکت سامانه‌ها از تغییرات زمانی نقشه قابل بررسی است؛ مسیر آینده قطعی نیست.</p>
-</section>
+<div id="status">در حال آماده‌سازی نقشه...</div>
 
-<button onclick="loadWeather()">🔄 به‌روزرسانی اطلاعات</button>
-<p>ایستگاه هواشناسی مشهد</p>
-</main>
+<footer>
+ایستگاه هواشناسی مشهد | طراحی آموزشی
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <script>
-const names={
-0:"آسمان صاف ☀️",1:"عمدتاً صاف 🌤️",2:"نیمه‌ابری ⛅",
-3:"ابری ☁️",45:"مه 🌫️",48:"مه یخ‌زن",
-51:"نم‌نم باران 🌦️",53:"باران سبک 🌦️",
-55:"باران 🌧️",61:"باران سبک 🌧️",63:"باران متوسط 🌧️",
-65:"باران شدید 🌧️",71:"برف سبک ❄️",73:"برف متوسط ❄️",
-75:"برف شدید ❄️",80:"رگبار باران 🌧️",81:"رگبار باران 🌧️",
-82:"رگبار شدید 🌧️",95:"رعدوبرق ⛈️"
-};
+const mashhad = [36.2972, 59.6067];
 
-function showMap(layer){
-const overlays={rain:"rain",clouds:"clouds",wind:"wind"};
-const titles={rain:"نقشه بارش",clouds:"نقشه پوشش ابر",wind:"نقشه باد"};
-document.getElementById("mapTitle").textContent=titles[layer];
-document.getElementById("weatherMap").src=
-"https://embed.windy.com/embed2.html?lat=36.3&lon=59.6&detailLat=36.3&detailLon=59.6&zoom=6&level=surface&overlay="+overlays[layer]+"&product=ecmwf&menu=&message=true";
+const map = L.map('map').setView(mashhad, 7);
+
+const base = L.tileLayer(
+'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+{
+ attribution:'© OpenStreetMap'
+}).addTo(map);
+
+const marker = L.marker(mashhad).addTo(map)
+.bindPopup('📍 مشهد');
+
+let radarLayer = null;
+let cloudLayer = null;
+
+function status(message){
+ document.getElementById('status').textContent=message;
 }
 
-async function loadWeather(){
-try{
-const url="https://api.open-meteo.com/v1/forecast?latitude=36.2972&longitude=59.6067&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=7&timezone=Asia%2FTehran";
-const response=await fetch(url);
-if(!response.ok)throw Error("API");
-const data=await response.json();
-const c=data.current;
-document.getElementById("temp").textContent=Math.round(c.temperature_2m)+"°";
-document.getElementById("condition").textContent=names[c.weather_code]||"وضعیت هوا";
-document.getElementById("humidity").textContent=c.relative_humidity_2m+"٪";
-document.getElementById("wind").textContent=c.wind_speed_10m+" کیلومتر بر ساعت";
-document.getElementById("feels").textContent=c.apparent_temperature+"°";
-document.getElementById("rain").textContent=c.precipitation+" میلی‌متر";
-document.getElementById("updated").textContent="آخرین به‌روزرسانی: "+c.time.replace("T"," ");
+async function getWeather(){
+ const info=document.getElementById('info');
+ info.innerHTML='در حال دریافت اطلاعات...';
 
-document.getElementById("forecast").innerHTML=data.daily.time.map((day,i)=>`
-<div class="day">
-<b>${day}</b>
-<p>${names[data.daily.weather_code[i]]||"وضعیت هوا"}</p>
-<p>بیشینه: ${Math.round(data.daily.temperature_2m_max[i])}°</p>
-<p>کمینه: ${Math.round(data.daily.temperature_2m_min[i])}°</p>
-<p>احتمال بارش: ${data.daily.precipitation_probability_max[i]??"--"}٪</p>
-</div>`).join("");
+ try{
+  const url='https://api.open-meteo.com/v1/forecast?latitude=36.2972&longitude=59.6067&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m&timezone=Asia%2FTehran';
 
-if(window.myChart)window.myChart.destroy();
-window.myChart=new Chart(document.getElementById("chart"),{
-type:"line",
-data:{
-labels:data.hourly.time.slice(0,24).map(t=>t.slice(11,16)),
-datasets:[{label:"دمای هوا",data:data.hourly.temperature_2m.slice(0,24),borderWidth:2,tension:.3}]
-},
-options:{responsive:true}
-});
-}catch(e){
-document.getElementById("condition").textContent="خطا در دریافت اطلاعات هوا";
+  const response=await fetch(url);
+  if(!response.ok) throw new Error('خطای دریافت اطلاعات');
+
+  const data=await response.json();
+  const w=data.current;
+
+  info.innerHTML=
+  '🌡️ دما: '+w.temperature_2m+' درجه سانتی‌گراد<br>'+
+  '💧 رطوبت: '+w.relative_humidity_2m+' درصد<br>'+
+  '🌧️ بارش: '+w.precipitation+' میلی‌متر<br>'+
+  '💨 سرعت باد: '+w.wind_speed_10m+' کیلومتر بر ساعت<br>'+
+  '🕒 زمان: '+w.time.replace('T',' ');
+
+  status('اطلاعات هواشناسی دریافت شد.');
+ }catch(error){
+  info.innerHTML='اطلاعات هواشناسی در دسترس نیست.';
+  status('خطا در اتصال به سرویس هواشناسی؛ دوباره تلاش کنید.');
+ }
 }
+
+async function showRadar(){
+ try{
+  status('در حال دریافت رادار بارش...');
+
+  const response=await fetch(
+  'https://api.rainviewer.com/public/weather-maps.json'
+  );
+
+  if(!response.ok) throw new Error();
+
+  const data=await response.json();
+  const frames=data.radar.past;
+
+  if(!frames || frames.length===0) throw new Error();
+
+  const frame=frames[frames.length-1];
+
+  if(radarLayer) map.removeLayer(radarLayer);
+  if(cloudLayer) map.removeLayer(cloudLayer);
+
+  radarLayer=L.tileLayer(
+  'https://tilecache.rainviewer.com'+frame.path+
+  '/256/{z}/{x}/{y}/2/1_1.png',
+  {opacity:0.7, attribution:'Radar © RainViewer'}
+  ).addTo(map);
+
+  status('رادار بارش فعال شد. زمان آخرین تصویر به‌روزرسانی ممکن است متفاوت باشد.');
+ }catch(error){
+  status('رادار در دسترس نیست؛ اتصال اینترنت یا سرویس را بررسی کنید.');
+ }
 }
-loadWeather();
+
+function showClouds(){
+ status('لایه ابر سراسری در این نسخه فعال نیست؛ رادار بارش را می‌توانید ببینید.');
+}
+
+function showBase(){
+ if(radarLayer) map.removeLayer(radarLayer);
+ if(cloudLayer) map.removeLayer(cloudLayer);
+ status('نقشه عادی فعال شد.');
+}
+
+getWeather();
 </script>
+
 </body>
 </html>
